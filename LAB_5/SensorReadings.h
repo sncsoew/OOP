@@ -134,5 +134,184 @@ public:
 };
 
 
+/**
+ * @class SensorReadings<bool, WindowSize>
+ * @brief Специализация класса SensorReadings для хранения логических показаний.
+ *
+ * @details
+ * Данная специализация хранит последние WindowSize логических показаний
+ * датчика с использованием битовой упаковки. Каждое значение занимает
+ * один бит, что позволяет экономить память по сравнению с обычным массивом bool.
+ *
+ * При добавлении новых показаний старые значения автоматически вытесняются
+ * из скользящего окна.
+ *
+ * @tparam WindowSize Максимальное количество показаний в окне.
+ *
+ * @warning Размер окна WindowSize должен быть больше нуля.
+ * @note Для хранения показаний используется массив байтов uint8_t.
+ */
+template <std::size_t WindowSize>
+class SensorReadings<bool, WindowSize> {
+    /// Проверка того, что размер скользящего окна больше нуля.
+    static_assert(WindowSize > 0,
+        "WindowSize must be greater than zero!");
+
+private:
+    /// Количество байтов, необходимых для хранения WindowSize битов.
+    static constexpr std::size_t ByteCount =
+        (WindowSize + 7) / 8;
+
+    std::array<std::uint8_t, ByteCount> bits{};///< Массив для битового хранения показаний.
+    std::size_t count = 0;                     ///< Текущее количество записанных показаний.
+    std::size_t next = 0;                      ///< Индекс позиции для следующего показания.
+
+    inline static std::size_t totalSensorsActive = 0;///< Количество активных логических датчиков.
+    /**
+     * @brief Записывает логическое значение в указанный бит.
+     *
+     * @param index Индекс бита для изменения.
+     * @param value Значение, которое необходимо записать.
+     *
+     * @details
+     * Если value равно true, соответствующий бит устанавливается в 1.
+     * Если value равно false, бит сбрасывается в 0.
+     */
+    void setBit(std::size_t index, bool value) {
+        std::size_t byteIndex = index / 8;
+        std::size_t bitIndex = index % 8;
+
+        std::uint8_t mask = 1u << bitIndex;
+
+        if (value)
+            bits[byteIndex] |= mask;
+        else
+            bits[byteIndex] &= ~mask;
+    }
+
+    /**
+     * @brief Получает значение указанного бита.
+     *
+     * @param index Индекс бита.
+     *
+     * @return true, если бит установлен в 1, иначе false.
+     */
+    bool getBit(std::size_t index) const {
+        return (bits[index / 8] & (1u << (index % 8))) != 0;
+    }
+
+public:
+    /**
+     * @brief Создаёт новый объект логического датчика.
+     *
+     * @details
+     * Все показания изначально равны false.
+     * При создании объекта счётчик активных датчиков увеличивается.
+     */
+    SensorReadings() {
+        totalSensorsActive++;
+    }
+    /**
+     * @brief Создаёт копию другого логического датчика.
+     *
+     * @param other Объект, данные которого копируются.
+     *
+     * @details
+     * Копируются битовый массив, количество записанных показаний
+     * и индекс следующей позиции. Счётчик активных датчиков увеличивается.
+     */
+    SensorReadings(const SensorReadings& other)
+        : bits(other.bits),
+          count(other.count),
+          next(other.next) {
+        totalSensorsActive++;
+    }
+
+    /**
+     * @brief Оператор копирующего присваивания.
+     *
+     * @param other Объект, данные которого присваиваются текущему объекту.
+     *
+     * @return Ссылка на текущий объект.
+     *
+     * @details
+     * Копирует содержимое битового массива и служебные индексы.
+     * Счётчик активных датчиков при присваивании не изменяется.
+     */
+    SensorReadings& operator=(const SensorReadings& other) {
+        if (this != &other) {
+            bits = other.bits;
+            count = other.count;
+            next = other.next;
+        }
+        return *this;
+    }
+
+    /**
+     * @brief Уничтожает объект логического датчика.
+     *
+     * @details Уменьшает счётчик активных датчиков на единицу.
+     */
+    ~SensorReadings() {
+        totalSensorsActive--;
+    }
+    
+    /**
+     * @brief Дружественная шаблонная функция добавления показания.
+     *
+     * @tparam W Размер скользящего окна.
+     * @param sensor Датчик, в который добавляется показание.
+     * @param value Новое логическое показание.
+     *
+     * @details
+     * Функция имеет доступ к закрытым полям класса и добавляет
+     * новое значение в скользящее окно с использованием битовой упаковки.
+     */
+    template <std::size_t W>
+    friend void addReading(SensorReadings<bool, W>& sensor, bool value);
+    
+    /**
+     * @brief Возвращает количество показаний, хранящихся в окне.
+     *
+     * @return Текущее количество записанных показаний.
+     */
+    std::size_t size() const {
+        return count;
+    }
+
+    /**
+     * @brief Получает показание по его логическому индексу.
+     *
+     * @param index Индекс показания в порядке от самого старого к самому новому.
+     *
+     * @return Логическое значение выбранного показания.
+     *
+     * @throws std::out_of_range Если индекс выходит за пределы записанных показаний.
+     *
+     * @details
+     * При заполненном окне учитывается циклический порядок хранения данных,
+     * чтобы показания возвращались от самого старого к самому новому.
+     */
+
+    bool get(std::size_t index) const {
+        if (index >= count)
+            throw std::out_of_range("Invalid index");
+
+        std::size_t oldest = (count == WindowSize) ? next : 0;
+
+        return getBit((oldest + index) % WindowSize);
+    }
+    /**
+     * @brief Возвращает количество активных логических датчиков.
+     *
+     * @return Количество существующих объектов SensorReadings<bool, WindowSize>.
+     *
+     * @note Счётчик является статическим и общим для объектов
+     * с одинаковыми параметрами шаблона.
+     */
+    static std::size_t getTotalSensorsActive() {
+        return totalSensorsActive;
+    }
+};
 
 #endif
