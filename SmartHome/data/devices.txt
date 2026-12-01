@@ -1,0 +1,14 @@
+# type|name|power|parameter1|parameter2
+
+BULB|Living room|0.12|80|Warm white
+BULB|Kitchen|0.10|100|Cold white
+BULB|Bedroom|0.09|45|Yellow
+BULB|Hallway|0.08|65|Neutral
+
+THERMOSTAT|Living thermostat|0.15|22.5|AUTO
+THERMOSTAT|Bedroom thermostat|0.12|20|HEAT
+THERMOSTAT|Kitchen thermostat|0.14|19|COOL
+
+OUTLET|TV outlet|0.02|230|1
+OUTLET|Computer outlet|0.03|231|1
+OUTLET|Lamp outlet|0.01|229|0

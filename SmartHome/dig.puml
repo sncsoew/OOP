@@ -1,0 +1,138 @@
+@startuml lab4
+
+title UML-диаграмма классов Smart Home
+
+skinparam classAttributeIconSize 0
+
+abstract class SmartDevice {
+    # name : char[50]
+    # isOn : bool
+
+    + SmartDevice(name : const char*)
+    + SmartDevice(other : const SmartDevice&)
+    + operator=(other : const SmartDevice&) : SmartDevice&
+    + ~SmartDevice()
+
+    + turnOn() : void
+    + turnOff() : void
+    + getStatus() : const char*
+    + getDeviceType() : const char*
+    + getName() : const char*
+
+    + operator<<(out : ostream&, device : const SmartDevice&) : ostream&
+}
+
+class PoweredDevice {
+    # powerConsumption : double
+    + totalEnergyKWh : double {static}
+
+    + PoweredDevice(name : const char*, power : double)
+    + PoweredDevice(other : const PoweredDevice&)
+    + operator=(other : const PoweredDevice&) : PoweredDevice&
+    + ~PoweredDevice()
+
+    + turnOn() : void
+    + turnOff() : void
+    + getStatus() : const char*
+    + getDeviceType() : const char*
+    + getPowerUsage() : double
+
+    + getTotalEnergyConsumed() : double {static}
+    + resetTotalEnergyConsumed() : void {static}
+}
+
+class LightBulb {
+    - brightness : int
+    - color : char[30]
+
+    + LightBulb(name : const char*, power : double, brightness : int, color : const char*)
+    + LightBulb(other : const LightBulb&)
+    + operator=(other : const LightBulb&) : LightBulb&
+
+    + getStatus() : const char*
+    + getDeviceType() : const char*
+    + getPowerUsage() : double
+    + setBrightness(value : int) : void
+    + getBrightness() : int
+}
+
+class Thermostat {
+    - temperature : double
+    - mode : char[20]
+
+    + Thermostat(name : const char*, power : double, temperature : double, mode : const char*)
+    + Thermostat(other : const Thermostat&)
+    + operator=(other : const Thermostat&) : Thermostat&
+
+    + getStatus() : const char*
+    + getDeviceType() : const char*
+    + getPowerUsage() : double
+    + setTemperature(value : double) : void
+    + getTemperature() : double
+}
+
+interface ISensor {
+    + ~ISensor()
+    + getCurrentVoltage() : double
+}
+
+class SmartOutlet {
+    - voltage : double
+
+    + SmartOutlet(name : const char*, power : double, voltage : double)
+    + SmartOutlet(other : const SmartOutlet&)
+    + operator=(other : const SmartOutlet&) : SmartOutlet&
+
+    + getCurrentVoltage() : double
+    + getStatus() : const char*
+    + getDeviceType() : const char*
+    + getPowerUsage() : double
+}
+
+SmartDevice --|> PoweredDevice
+
+PoweredDevice --|> LightBulb
+PoweredDevice --|> Thermostat
+PoweredDevice --|> SmartOutlet
+
+ISensor --|> SmartOutlet
+
+note right of SmartDevice
+    Абстрактный базовый класс.
+
+    Содержит имя устройства
+    и его состояние.
+
+    turnOn(), turnOff()
+    и getStatus() являются
+    чисто виртуальными.
+end note
+
+note right of PoweredDevice
+    Промежуточный базовый класс.
+
+    Хранит мощность устройства.
+
+    totalEnergyKWh —
+    общий статический счётчик
+    потреблённой энергии.
+end note
+
+note right of Thermostat
+    Температура ограничена
+    диапазоном от 5 до 35.
+
+    При выходе за диапазон
+    выбрасывается
+    std::out_of_range.
+end note
+
+note right of SmartOutlet
+    Реализует интерфейс ISensor.
+
+    Предоставляет метод
+    получения напряжения.
+end note
+
+@enduml
+
