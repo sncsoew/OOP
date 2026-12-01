@@ -314,4 +314,130 @@ public:
     }
 };
 
+/**
+ * @brief Добавляет новое показание в скользящее окно датчика.
+ *
+ * @tparam T Тип данных показания.
+ * @tparam W Размер скользящего окна.
+ * @param sensor Датчик, в который добавляется показание.
+ * @param value Новое показание.
+ *
+ * @details
+ * Записывает значение в текущую позицию массива и перемещает индекс
+ * следующей записи. Если окно заполнено, новые показания заменяют старые.
+ *
+ * @note Функция предназначена для обычных арифметических типов.
+ */
+template <typename T, std::size_t W>
+void addReading(SensorReadings<T, W>& sensor, T value) {
+    sensor.data[sensor.next] = value;
+
+    sensor.next = (sensor.next + 1) % W;
+
+    if (sensor.count < W)
+        sensor.count++;
+}
+
+/**
+ * @brief Добавляет логическое показание в скользящее окно датчика.
+ *
+ * @tparam W Размер скользящего окна.
+ * @param sensor Логический датчик, в который добавляется показание.
+ * @param value Новое логическое показание.
+ *
+ * @details
+ * Записывает значение в битовый массив с помощью битовой упаковки.
+ * После записи индекс следующей позиции перемещается циклически.
+ * Если окно заполнено, самое старое показание вытесняется.
+ *
+ * @note Данная перегрузка предназначена для специализации
+ * SensorReadings<bool, W>.
+ */
+template <std::size_t W>
+void addReading(SensorReadings<bool, W>& sensor, bool value) {
+    sensor.setBit(sensor.next, value);
+
+    sensor.next = (sensor.next + 1) % W;
+
+    if (sensor.count < W)
+        sensor.count++;
+}
+
+/**
+ * @brief Вычисляет скользящее среднее показаний датчика.
+ *
+ * @tparam T Тип хранимых показаний.
+ * @tparam W Размер скользящего окна.
+ * @param sensor Константная ссылка на датчик.
+ *
+ * @return Среднее арифметическое показаний в окне.
+ *
+ * @details
+ * Суммирует все показания, хранящиеся в текущем окне, и делит сумму
+ * на количество показаний. Значения преобразуются к типу double.
+ *
+ * @note Для логических показаний true рассматривается как 1,
+ * а false — как 0.
+ * @note Если окно пустое, функция возвращает 0.0.
+ */
+template <typename T, std::size_t W>
+double computeMovingAverage(const SensorReadings<T, W>& sensor) {
+    if (sensor.size() == 0)
+        return 0.0;
+
+    double sum = 0;
+
+    for (std::size_t i = 0; i < sensor.size(); i++)
+        sum += static_cast<double>(sensor.get(i));
+
+    return sum / sensor.size();
+}
+
+/**
+ * @brief Выводит показания датчика в консоль.
+ *
+ * @tparam T Тип хранимых показаний.
+ * @tparam W Размер скользящего окна.
+ * @param sensor Константная ссылка на датчик.
+ *
+ * @details
+ * Выводит все показания в квадратных скобках в порядке
+ * от самого старого к самому новому.
+ *
+ * @note Данная версия используется для обычных типов данных.
+ */
+template <typename T, std::size_t W>
+void printReadings(const SensorReadings<T, W>& sensor) {
+    std::cout << "[ ";
+
+    for (std::size_t i = 0; i < sensor.size(); i++) {
+        std::cout << sensor.get(i) << " ";
+    }
+
+    std::cout << "]";
+}
+
+/**
+ * @brief Выводит логические показания датчика в консоль.
+ *
+ * @tparam W Размер скользящего окна.
+ * @param sensor Константная ссылка на логический датчик.
+ *
+ * @details
+ * Выводит показания в квадратных скобках, представляя значения
+ * в текстовом виде: true или false.
+ *
+ * @note Данная перегрузка предназначена для SensorReadings<bool, W>.
+ */
+template <std::size_t W>
+void printReadings(const SensorReadings<bool, W>& sensor) {
+    std::cout << "[ ";
+
+    for (std::size_t i = 0; i < sensor.size(); i++) {
+        std::cout << (sensor.get(i) ? "true" : "false") << " ";
+    }
+
+    std::cout << "]";
+}
+
 #endif
